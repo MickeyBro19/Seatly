@@ -1,0 +1,69 @@
+package com.mickey.MovieApplication.service;
+
+import com.mickey.MovieApplication.dto.TheatreRequest;
+import com.mickey.MovieApplication.dto.TheatreResponse;
+import com.mickey.MovieApplication.entity.Theatre;
+import com.mickey.MovieApplication.repository.TheatreRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+
+@Service
+@RequiredArgsConstructor
+public class TheatreService {
+
+    private final TheatreRepository theatreRepository;
+
+    private TheatreResponse toMapper(Theatre theatre) {
+        return new TheatreResponse(theatre.getId(), theatre.getTheatreName(), theatre.getLocation(), theatre.getCapacity(), theatre.getScreenType());
+    }
+
+    private TheatreResponse mapAndSave(TheatreRequest request, Theatre theatre) {
+        theatre.setTheatreName(request.theatreName());
+        theatre.setLocation(request.location());
+        theatre.setCapacity(request.capacity());
+        theatre.setScreenType(request.screenType());
+        return toMapper(theatreRepository.save(theatre));
+    }
+
+    @Transactional(readOnly = true)
+    public List<TheatreResponse> getAllTheatres() {
+        return theatreRepository.findAll().stream().map(this :: toMapper).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public TheatreResponse getTheatreById(Long id) {
+        Theatre theatre = theatreRepository.findById(id).orElseThrow(() -> new RuntimeException("Theatre not found"));
+        return toMapper(theatre);
+    }
+
+    @Transactional(readOnly = true)
+    public List<TheatreResponse> getTheatresByLocation(String location) {
+        return theatreRepository.findByLocationIgnoreCase(location).stream().map(this :: toMapper).toList();
+    }
+
+    @Transactional
+    public TheatreResponse createTheatre(TheatreRequest request) {
+        if (theatreRepository.existsByTheatreNameIgnoreCaseAndLocationIgnoreCase(request.theatreName(), request.location())) {
+            throw new RuntimeException("Theatre already exists at this location");
+        }
+        Theatre theatre = new Theatre();
+        return mapAndSave(request, theatre);
+    }
+
+    @Transactional
+    public TheatreResponse updateTheatre(Long id, TheatreRequest request) {
+        Theatre theatre = theatreRepository.findById(id).orElseThrow(() -> new RuntimeException("Theatre not found"));
+        return mapAndSave(request, theatre);
+    }
+
+    @Transactional
+    public void deleteTheatre(Long id) {
+        if (! theatreRepository.existsById(id)) {
+            throw new RuntimeException("Theatre not found");
+        }
+        theatreRepository.deleteById(id);
+    }
+}
