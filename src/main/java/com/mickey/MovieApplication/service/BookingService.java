@@ -7,6 +7,9 @@ import com.mickey.MovieApplication.repository.BookingRepository;
 import com.mickey.MovieApplication.repository.ShowRepository;
 import com.mickey.MovieApplication.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -24,6 +27,16 @@ public class BookingService {
     private final ShowRepository showRepository;
     private final UserRepository userRepository;
 
+    private User getCurrentUser() {
+        String username = SecurityContextHolder.getContext().getAuthentication().getName();
+        if (username.isBlank()) throw new UsernameNotFoundException("User not Logged in");
+        return userRepository.findByUsername(username).orElseThrow(() -> new RuntimeException("Authenticated user not found"));
+    }
+
+    private boolean isAdmin(User user) {
+        return user.getRole().name().equals("ADMIN");
+    }
+
     private BookingResponse toMapper(Booking booking) {
         Show show = booking.getShow();
         Movie movie = show.getMovie();
@@ -37,24 +50,25 @@ public class BookingService {
 
     @Transactional
     public BookingResponse createBooking(BookingRequest request) {
+        User user = getCurrentUser();
         if (request.seatNumbers() == null || request.seatNumbers().isEmpty()) {
             throw new RuntimeException("Please select at least one seat");
         }
         List<String> requestedSeats = request.seatNumbers().stream().map(s -> s.trim().toUpperCase()).toList();
-
+        if (requestedSeats.stream().anyMatch(String :: isBlank)) {
+            throw new IllegalArgumentException("Seat numbers cannot be blank");
+        }
         if (new HashSet<>(requestedSeats).size() != requestedSeats.size()) {
             throw new RuntimeException("Duplicate seats selected");
         }
         Show show = showRepository.findById(request.showId()).orElseThrow(() -> new RuntimeException("Show not found"));
-        User user = userRepository.findById(request.userId()).orElseThrow(() -> new RuntimeException("User not found"));
-
         if (show.getShowtime().isBefore(LocalDateTime.now())) {
             throw new RuntimeException("Cannot book tickets for a past show");
         }
         // Block seats that are either CONFIRMED or PENDING payment
         List<Booking> activeBookings = bookingRepository.findByShowId(show.getId()).stream().filter(b -> b.getBookingStatus() != BookingStatus.CANCELLED).toList();
         int bookedCount = activeBookings.stream().mapToInt(Booking :: getNumberOfSeats).sum();
-        if (bookedCount + requestedSeats.size() >= show.getTheatre().getCapacity()) {
+        if (bookedCount + requestedSeats.size() > show.getTheatre().getCapacity()) {
             throw new RuntimeException("Not enough seats available in the theatre");
         }
         Set<String> occupiedSeats = activeBookings.stream().flatMap(b -> b.getSeatNumbers().stream()).map(String :: toUpperCase).collect(Collectors.toSet());
@@ -74,7 +88,17 @@ public class BookingService {
     }
 
     @Transactional(readOnly = true)
+    public List<BookingResponse> getMyBookings() {
+        User user = getCurrentUser();
+        return bookingRepository.findByUserId(user.getId()).stream().map(this :: toMapper).toList();
+    }
+
+    @Transactional(readOnly = true)
     public List<BookingResponse> getBookings(Long userId, Long showId) {
+        User currentUser = getCurrentUser();
+        if (! isAdmin(currentUser)) {
+            throw new AccessDeniedException("Only administrators can view all bookings");
+        }
         List<Booking> bookings;
         if (userId != null && showId != null) {
             bookings = bookingRepository.findByUserIdAndShowId(userId, showId);
@@ -108,16 +132,23 @@ public class BookingService {
 
     @Transactional
     public BookingResponse cancelBooking(Long id) {
-        Booking booking = bookingRepository.findById(id).orElseThrow(() -> new RuntimeException("Booking not found"));
+        User currentUser = getCurrentUser();
+        Booking booking;
+        if (isAdmin(currentUser)) {
+            booking = bookingRepository.findById(id).orElseThrow(() -> new RuntimeException("Booking not found"));
+        } else {
+            booking = bookingRepository.findByIdAndUserId(id, currentUser.getId()).orElseThrow(() -> new AccessDeniedException("You cannot cancel this booking"));
+        }
         if (booking.getBookingStatus() == BookingStatus.CANCELLED) {
-            throw new RuntimeException("Booking is already cancelled");
+            throw new IllegalArgumentException("Booking is already cancelled");
         }
         if (booking.getShow().getShowtime().isBefore(LocalDateTime.now())) {
-            throw new RuntimeException("Cannot cancel a past show");
+
+            throw new IllegalArgumentException("Cannot cancel a past show");
         }
         LocalDateTime cancellationDeadline = booking.getShow().getShowtime().minusHours(2);
-        if (LocalDateTime.now().isAfter(cancellationDeadline)) {
-            throw new RuntimeException("Cannot cancel within 2 hours of showtime or after the show has started");
+        if (! LocalDateTime.now().isBefore(cancellationDeadline)) {
+            throw new IllegalArgumentException("Cannot cancel within 2 hours of showtime");
         }
         booking.setBookingStatus(BookingStatus.CANCELLED);
         return toMapper(bookingRepository.save(booking));

@@ -15,6 +15,6 @@ public class CustomUserDetailsService implements UserDetailsService {
     @Override
     public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
         if (username.isBlank()) throw new UsernameNotFoundException("Invalid username");
-        return userRepository.findByUsername(username).orElseThrow(() -> new RuntimeException("User doesn't exist"));
+        return userRepository.findByUsername(username.trim()).orElseThrow(() -> new RuntimeException("User doesn't exist"));
     }
 }

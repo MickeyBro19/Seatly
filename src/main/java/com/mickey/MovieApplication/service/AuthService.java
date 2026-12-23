@@ -10,8 +10,10 @@ import com.mickey.MovieApplication.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Locale;
 
@@ -24,7 +26,7 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
 
     private User checkUser(RegisterRequest registerRequest) {
-        if (registerRequest.username().isEmpty() || registerRequest.password().isEmpty() || registerRequest.email().isEmpty()) {
+        if (registerRequest.username().isBlank() || registerRequest.password().isBlank() || registerRequest.email().isBlank()) {
             throw new RuntimeException("Invalid Credentials");
         }
         userRepository.findByUsername(registerRequest.username())
@@ -39,6 +41,7 @@ public class AuthService {
         return user;
     }
 
+    @Transactional
     public RegisterResponse registerNormalUser(RegisterRequest registerRequest) {
         User user = checkUser(registerRequest);
         user.setRole(Role.USER);
@@ -47,6 +50,7 @@ public class AuthService {
     }
 
 
+    @Transactional
     public RegisterResponse registerAdminUser(RegisterRequest registerRequest) {
         User user = checkUser(registerRequest);
         user.setRole(Role.ADMIN);
@@ -56,9 +60,9 @@ public class AuthService {
 
 
     public LoginResponse login(LoginRequest request) {
-        authenticationManager.authenticate(new UsernamePasswordAuthenticationToken(request.username().trim(), request.password().trim()));
-        User user = userRepository.findByUsername(request.username().trim()).orElseThrow(() -> new RuntimeException("User doesn't exist"));
-        String token = jwtService.generateToken(request);
+        Authentication authenticate= authenticationManager.authenticate(new UsernamePasswordAuthenticationToken(request.username().trim(), request.password().trim()));
+        User user = (User) authenticate.getPrincipal();
+        String token = jwtService.generateToken(user);
         return new LoginResponse(token, user.getUsername(),user.getRole());
     }
 

@@ -3,6 +3,7 @@ package com.mickey.MovieApplication.controller;
 import com.mickey.MovieApplication.dto.MovieRequest;
 import com.mickey.MovieApplication.dto.MovieResponse;
 import com.mickey.MovieApplication.service.MovieService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -28,13 +29,13 @@ public class MovieController {
     }
     @PostMapping
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<MovieResponse> createMovie(@RequestBody MovieRequest movieRequest) {
+    public ResponseEntity<MovieResponse> createMovie(@Valid @RequestBody MovieRequest movieRequest) {
         return ResponseEntity.ok(movieService.createMovie(movieRequest));
     }
 
     @PutMapping("/{id}")
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<MovieResponse> updateMovie(@PathVariable Long id, @RequestBody MovieRequest movieRequest) {
+    public ResponseEntity<MovieResponse> updateMovie(@PathVariable Long id,@Valid @RequestBody MovieRequest movieRequest) {
         return ResponseEntity.ok(movieService.updateMovie(id, movieRequest));
     }
 

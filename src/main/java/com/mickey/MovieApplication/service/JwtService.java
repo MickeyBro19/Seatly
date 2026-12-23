@@ -1,6 +1,6 @@
 package com.mickey.MovieApplication.service;
 
-import com.mickey.MovieApplication.dto.LoginRequest;
+import com.mickey.MovieApplication.entity.User;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
@@ -22,9 +22,10 @@ public class JwtService {
         return Keys.hmacShaKeyFor(Secret.getBytes());
     }
 
-    public String generateToken(LoginRequest request) {
+    public String generateToken(User user) {
         return Jwts.builder()
-                   .subject(request.username())
+                   .subject(user.getUsername())
+                   .claim("role", user.getRole())
                    .issuedAt(new Date(System.currentTimeMillis()))
                    .expiration(new Date(System.currentTimeMillis() + expirationIn))
                    .signWith(getSecretKey())
@@ -51,7 +52,7 @@ public class JwtService {
                             .getPayload();
 
         return claims.getSubject().equals(userDetails.getUsername())
-                && !claims.getExpiration().before(new Date());
+                && claims.getExpiration().after(new Date());
     }
 
 }

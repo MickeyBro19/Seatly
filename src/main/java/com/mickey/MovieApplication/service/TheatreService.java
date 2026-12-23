@@ -3,6 +3,7 @@ package com.mickey.MovieApplication.service;
 import com.mickey.MovieApplication.dto.TheatreRequest;
 import com.mickey.MovieApplication.dto.TheatreResponse;
 import com.mickey.MovieApplication.entity.Theatre;
+import com.mickey.MovieApplication.repository.ShowRepository;
 import com.mickey.MovieApplication.repository.TheatreRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -15,6 +16,7 @@ import java.util.List;
 public class TheatreService {
 
     private final TheatreRepository theatreRepository;
+    private final ShowRepository showRepository;
 
     private TheatreResponse toMapper(Theatre theatre) {
         return new TheatreResponse(theatre.getId(), theatre.getTheatreName(), theatre.getLocation(), theatre.getCapacity(), theatre.getScreenType());
@@ -64,6 +66,10 @@ public class TheatreService {
         if (! theatreRepository.existsById(id)) {
             throw new RuntimeException("Theatre not found");
         }
+        if (showRepository.existsByTheatreId(id)) {
+            throw new IllegalStateException("Cannot delete a theatre that has scheduled shows");
+        }
+
         theatreRepository.deleteById(id);
     }
 }

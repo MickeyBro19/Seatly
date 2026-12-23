@@ -4,6 +4,7 @@ package com.mickey.MovieApplication.controller;
 import com.mickey.MovieApplication.dto.TheatreRequest;
 import com.mickey.MovieApplication.dto.TheatreResponse;
 import com.mickey.MovieApplication.service.TheatreService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -36,13 +37,13 @@ public class TheatreController {
 
     @PostMapping
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<TheatreResponse> createTheatre(@RequestBody TheatreRequest request) {
+    public ResponseEntity<TheatreResponse> createTheatre(@Valid @RequestBody TheatreRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(theatreService.createTheatre(request));
     }
 
     @PreAuthorize("hasRole('ADMIN')")
     @PutMapping("/{id}")
-    public ResponseEntity<TheatreResponse> updateTheatre(@PathVariable Long id, @RequestBody TheatreRequest request) {
+    public ResponseEntity<TheatreResponse> updateTheatre(@PathVariable Long id,@Valid @RequestBody TheatreRequest request) {
         return ResponseEntity.ok(theatreService.updateTheatre(id, request));
     }
 

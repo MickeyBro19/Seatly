@@ -74,6 +74,9 @@ public class ShowService {
     @Transactional
     public ShowResponse updateShow(Long id, ShowRequest request) {
         Show show = showRepository.findById(id).orElseThrow(() -> new RuntimeException("Show not found"));
+        if (showRepository.existsByTheatreIdAndShowtime(request.theatreId(), request.showTime())) {
+            throw new RuntimeException("A show is already scheduled in this theatre at this time");
+        }
         return mapAndSave(request, show);
     }
 

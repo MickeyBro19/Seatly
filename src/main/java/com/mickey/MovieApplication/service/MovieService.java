@@ -62,7 +62,7 @@ public class MovieService {
     @Transactional
     public MovieResponse updateMovie(Long id, MovieRequest movieRequest) {
         Movie movie = movieRepository.findById(id).orElseThrow(() -> new RuntimeException("Movie don't exist"));
-        movieRepository.findByTitleIgnoreCase(movie.getTitle()).filter(m -> ! m.getId().equals(id)).ifPresent(m -> {
+        movieRepository.findByTitleIgnoreCase(movieRequest.title()).filter(m -> ! m.getId().equals(id)).ifPresent(m -> {
             throw new RuntimeException("Another Movie with same name Already Exists");
         });
         return mapAndSave(movieRequest, movie);

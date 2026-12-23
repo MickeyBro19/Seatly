@@ -5,6 +5,7 @@ import com.mickey.MovieApplication.service.JwtFilterService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
@@ -49,9 +50,19 @@ public class SecurityConfig {
                 .csrf(AbstractHttpConfigurer :: disable)
                 .cors(AbstractHttpConfigurer :: disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .authorizeHttpRequests(a -> a
+                .authorizeHttpRequests(auth -> auth
                                                .requestMatchers("/auth/**").permitAll()
                                                .requestMatchers("/admin/**").hasRole("ADMIN")
+                                               .requestMatchers(
+                                                       HttpMethod.GET,
+                                                       "/api/movies/**",
+                                                       "/api/theatres/**",
+                                                       "/api/shows/**"
+                                                               ).permitAll()
+                                               .requestMatchers("/api/movies/**").hasRole("ADMIN")
+                                               .requestMatchers("/api/theatres/**").hasRole("ADMIN")
+                                               .requestMatchers("/api/shows/**").hasRole("ADMIN")
+                                               .requestMatchers("/api/booking/**").authenticated()
                                                .anyRequest().authenticated()
                                       )
                 .addFilterBefore(jwtFilterService, UsernamePasswordAuthenticationFilter.class)
