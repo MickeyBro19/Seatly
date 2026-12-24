@@ -13,6 +13,7 @@ import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.HashSet;
 import java.util.List;
@@ -81,7 +82,7 @@ public class BookingService {
         booking.setShow(show);
         booking.setSeatNumbers(requestedSeats);
         booking.setNumberOfSeats(requestedSeats.size());
-        booking.setTotalPrice(show.getPrice() * requestedSeats.size());
+        booking.setTotalPrice(show.getPrice().multiply(BigDecimal.valueOf(requestedSeats.size())));
         booking.setBookingTime(LocalDateTime.now());
         booking.setBookingStatus(BookingStatus.PENDING);
         return toMapper(bookingRepository.save(booking));
