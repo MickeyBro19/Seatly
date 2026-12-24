@@ -61,7 +61,7 @@ public class BookingService {
         if (new HashSet<>(requestedSeats).size() != requestedSeats.size()) {
             throw new RuntimeException("Duplicate seats selected");
         }
-        Show show = showRepository.findById(request.showId()).orElseThrow(() -> new RuntimeException("Show not found"));
+        Show show = showRepository.findByIdForUpdate(request.showId()).orElseThrow(() -> new RuntimeException("Show not found"));
         if (show.getShowtime().isBefore(LocalDateTime.now())) {
             throw new RuntimeException("Cannot book tickets for a past show");
         }
