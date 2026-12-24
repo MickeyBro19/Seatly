@@ -26,4 +26,12 @@ public interface ShowRepository extends JpaRepository<Show, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT s FROM Show s WHERE s.id = :showId")
     Optional<Show> findByIdForUpdate(@Param("showId") Long showId);
+
+    boolean existsByTheatreIdAndShowtimeAndIdNot(
+            Long theatreId,
+            LocalDateTime showtime,
+            Long showId
+                                                );
+
+    List<Show> id(Long id);
 }

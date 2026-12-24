@@ -4,7 +4,6 @@ import com.mickey.MovieApplication.dto.MovieResponse;
 import com.mickey.MovieApplication.dto.ShowRequest;
 import com.mickey.MovieApplication.dto.ShowResponse;
 import com.mickey.MovieApplication.dto.TheatreResponse;
-import com.mickey.MovieApplication.entity.Booking;
 import com.mickey.MovieApplication.entity.Movie;
 import com.mickey.MovieApplication.entity.Show;
 import com.mickey.MovieApplication.entity.Theatre;
@@ -74,8 +73,9 @@ public class ShowService {
     @Transactional
     public ShowResponse updateShow(Long id, ShowRequest request) {
         Show show = showRepository.findById(id).orElseThrow(() -> new RuntimeException("Show not found"));
-        if (showRepository.existsByTheatreIdAndShowtime(request.theatreId(), request.showTime())) {
-            throw new RuntimeException("A show is already scheduled in this theatre at this time");
+        boolean scheduleExists = showRepository.existsByTheatreIdAndShowtimeAndIdNot(request.theatreId(), request.showTime(), id);
+        if (scheduleExists) {
+            throw new IllegalStateException("A show is already scheduled in this theatre at this time");
         }
         return mapAndSave(request, show);
     }

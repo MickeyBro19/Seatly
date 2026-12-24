@@ -9,7 +9,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 @Entity
-@Table(name = "shows")
+@Table(name = "shows", uniqueConstraints = {@UniqueConstraint(name = "uk_show_theatre_time", columnNames = {"theatre_id", "showtime"})})
 @Data
 @AllArgsConstructor
 @NoArgsConstructor
