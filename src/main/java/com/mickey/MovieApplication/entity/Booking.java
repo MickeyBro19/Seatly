@@ -37,7 +37,7 @@ public class Booking {
             name = "booking_seat_numbers",
             joinColumns = @JoinColumn(name = "booking_id")
     )
-    @Column(name = "seat_number", nullable = false)
+    @Column(name = "seat_numbers", nullable = false)
     private List<String> seatNumbers;
 
     @Enumerated(EnumType.STRING)
