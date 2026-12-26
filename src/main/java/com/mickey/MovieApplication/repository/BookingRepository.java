@@ -35,6 +35,16 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
     @Query("SELECT b FROM Booking b WHERE b.id = :bookingId")
     Optional<Booking> findByIdForUpdate(@Param("bookingId") Long bookingId);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+        SELECT b FROM Booking b
+        WHERE b.id = :bookingId AND b.user.id = :userId
+    """)
+    Optional<Booking> findByIdAndUserIdForUpdate(
+            @Param("bookingId") Long bookingId,
+            @Param("userId") Long userId
+    );
+
     @Query("""
         SELECT b FROM Booking b
         WHERE b.show.id = :showId

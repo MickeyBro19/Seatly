@@ -227,7 +227,7 @@ public class BookingService {
                             new EntityNotFoundException("Booking not found")
                     );
         } else {
-            booking = bookingRepository.findByIdAndUserId(
+            booking = bookingRepository.findByIdAndUserIdForUpdate(
                     id, currentUser.getId()
             ).orElseThrow(() ->
                     new AccessDeniedException(
@@ -241,7 +241,9 @@ public class BookingService {
         }
 
         if (booking.getBookingStatus() == BookingStatus.EXPIRED) {
-            throw new IllegalStateException("An expired booking cannot be cancelled");
+            throw new IllegalStateException(
+                    "An expired booking cannot be cancelled"
+            );
         }
 
         LocalDateTime now = LocalDateTime.now();
