@@ -27,8 +27,13 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
 
     private User checkUser(RegisterRequest request) {
-        String username = request.username().trim();
-        String email = request.email().trim().toLowerCase(Locale.ROOT);
+        String username = request.username()
+                .trim()
+                .toLowerCase(Locale.ROOT);
+
+        String email = request.email()
+                .trim()
+                .toLowerCase(Locale.ROOT);
 
         if (userRepository.existsByUsernameIgnoreCase(username)) {
             throw new IllegalStateException("Username already exists");
@@ -41,7 +46,6 @@ public class AuthService {
         User user = new User();
         user.setUsername(username);
         user.setEmail(email);
-        // Passwords are credentials: never trim or normalize them.
         user.setPassword(passwordEncoder.encode(request.password()));
         return user;
     }
@@ -73,7 +77,7 @@ public class AuthService {
     public LoginResponse login(LoginRequest request) {
         Authentication authentication = authenticationManager.authenticate(
                 new UsernamePasswordAuthenticationToken(
-                        request.username().trim(),
+                        request.username().trim().toLowerCase(Locale.ROOT),
                         request.password()
                 )
         );
