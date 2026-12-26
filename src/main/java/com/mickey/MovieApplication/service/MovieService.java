@@ -7,11 +7,14 @@ import com.mickey.MovieApplication.repository.MovieRepository;
 import com.mickey.MovieApplication.repository.ShowRepository;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
-import java.util.Locale;
 
 @Service
 @RequiredArgsConstructor
@@ -51,23 +54,37 @@ public class MovieService {
             return getAllMovies();
         }
 
-        String keyword = query.trim().toLowerCase(Locale.ROOT);
-
-        return movieRepository.findAll().stream()
-                .filter(movie ->
-                        (movie.getTitle() != null
-                                && movie.getTitle().toLowerCase(Locale.ROOT)
-                                .contains(keyword))
-                        || (movie.getLanguage() != null
-                                && movie.getLanguage().toLowerCase(Locale.ROOT)
-                                .contains(keyword))
-                        || (movie.getGenre() != null
-                                && movie.getGenre().stream().anyMatch(
-                                        genre -> genre.name().toLowerCase(Locale.ROOT)
-                                                .contains(keyword)
-                                ))
+        return movieRepository.searchByTitleOrLanguage(
+                        query.trim(),
+                        Pageable.unpaged()
                 )
-                .map(this::toMapper).toList();
+                .map(this::toMapper)
+                .getContent();
+    }
+
+    @Transactional(readOnly = true)
+    public Page<MovieResponse> searchMoviesPage(
+            String query,
+            int page,
+            int size
+    ) {
+        if (page < 0 || size < 1 || size > 100) {
+            throw new IllegalArgumentException(
+                    "Page must be non-negative and size must be between 1 and 100"
+            );
+        }
+
+        Pageable pageable = PageRequest.of(
+                page,
+                size,
+                Sort.by(Sort.Direction.ASC, "title")
+        );
+
+        Page<Movie> movies = (query == null || query.isBlank())
+                ? movieRepository.findAll(pageable)
+                : movieRepository.searchByTitleOrLanguage(query.trim(), pageable);
+
+        return movies.map(this::toMapper);
     }
 
     @Transactional
