@@ -1,6 +1,5 @@
 package com.mickey.MovieApplication.repository;
 
-import com.mickey.MovieApplication.dto.ShowResponse;
 import com.mickey.MovieApplication.entity.Show;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -15,23 +14,29 @@ import java.util.Optional;
 
 @Repository
 public interface ShowRepository extends JpaRepository<Show, Long> {
-    List<Show> findByMovieTitleContainingIgnoreCase(String movieName);
-    List<Show> findByTheatreTheatreNameContainingIgnoreCase(String theatreName);
-    List<Show> findByMovieTitleContainingIgnoreCaseAndTheatreTheatreNameContainingIgnoreCase(
-            String movieName, String theatreName
-                                                                                            );
-    boolean existsByTheatreIdAndShowtime(Long aLong, LocalDateTime localDateTime);
 
-    boolean existsByTheatreId(Long id);
-    @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("SELECT s FROM Show s WHERE s.id = :showId")
-    Optional<Show> findByIdForUpdate(@Param("showId") Long showId);
+    List<Show> findByMovieTitleContainingIgnoreCase(String movieName);
+
+    List<Show> findByTheatreTheatreNameContainingIgnoreCase(String theatreName);
+
+    List<Show> findByMovieTitleContainingIgnoreCaseAndTheatreTheatreNameContainingIgnoreCase(
+            String movieName,
+            String theatreName
+    );
+
+    boolean existsByTheatreIdAndShowtime(Long theatreId, LocalDateTime showtime);
 
     boolean existsByTheatreIdAndShowtimeAndIdNot(
             Long theatreId,
             LocalDateTime showtime,
             Long showId
-                                                );
+    );
 
-    List<Show> id(Long id);
+    boolean existsByTheatreId(Long id);
+
+    boolean existsByMovieId(Long movieId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT s FROM Show s WHERE s.id = :showId")
+    Optional<Show> findByIdForUpdate(@Param("showId") Long showId);
 }

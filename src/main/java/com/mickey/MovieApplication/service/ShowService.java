@@ -11,6 +11,7 @@ import com.mickey.MovieApplication.repository.BookingRepository;
 import com.mickey.MovieApplication.repository.MovieRepository;
 import com.mickey.MovieApplication.repository.ShowRepository;
 import com.mickey.MovieApplication.repository.TheatreRepository;
+import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,67 +28,119 @@ public class ShowService {
     private final BookingRepository bookingRepository;
 
     private ShowResponse toMapper(Show show) {
-        Movie m = show.getMovie();
-        MovieResponse movieResponse = new MovieResponse(m.getId(), m.getTitle(), m.getDescription(), m.getGenre(), m.getLanguage(), m.getDuration(), m.getReleaseDate());
-        Theatre t = show.getTheatre();
-        TheatreResponse theatreResponse = new TheatreResponse(t.getId(), t.getTheatreName(), t.getLocation(), t.getCapacity(), t.getScreenType());
-        return new ShowResponse(show.getId(), show.getShowtime(), show.getPrice(), movieResponse, theatreResponse);
+        Movie movie = show.getMovie();
+        MovieResponse movieResponse = new MovieResponse(
+                movie.getId(), movie.getTitle(), movie.getDescription(),
+                movie.getGenre(), movie.getLanguage(), movie.getDuration(),
+                movie.getReleaseDate()
+        );
+
+        Theatre theatre = show.getTheatre();
+        TheatreResponse theatreResponse = new TheatreResponse(
+                theatre.getId(), theatre.getTheatreName(),
+                theatre.getLocation(), theatre.getCapacity(),
+                theatre.getScreenType()
+        );
+
+        return new ShowResponse(
+                show.getId(), show.getShowtime(), show.getPrice(),
+                movieResponse, theatreResponse
+        );
     }
 
     private ShowResponse mapAndSave(ShowRequest request, Show show) {
-        Movie movie = movieRepository.findById(request.movieId()).orElseThrow(() -> new RuntimeException("Movie not found"));
-        Theatre theatre = theatreRepository.findById(request.theatreId()).orElseThrow(() -> new RuntimeException("Theatre not found"));
+        Movie movie = movieRepository.findById(request.movieId())
+                .orElseThrow(() ->
+                        new EntityNotFoundException("Movie not found")
+                );
+
+        Theatre theatre = theatreRepository.findById(request.theatreId())
+                .orElseThrow(() ->
+                        new EntityNotFoundException("Theatre not found")
+                );
+
         show.setShowtime(request.showTime());
         show.setPrice(request.price());
         show.setMovie(movie);
         show.setTheatre(theatre);
+
         return toMapper(showRepository.save(show));
     }
 
     @Transactional(readOnly = true)
-    public List<ShowResponse> getShows(String movieName, String theatreName) {
-        boolean hasMovie = movieName != null && ! movieName.isBlank();
-        boolean hasTheatre = theatreName != null && ! theatreName.isBlank();
+    public List<ShowResponse> getShows(
+            String movieName,
+            String theatreName
+    ) {
+        boolean hasMovie = movieName != null && !movieName.isBlank();
+        boolean hasTheatre = theatreName != null && !theatreName.isBlank();
+
         List<Show> shows;
+
         if (hasMovie && hasTheatre) {
-            shows = showRepository.findByMovieTitleContainingIgnoreCaseAndTheatreTheatreNameContainingIgnoreCase(movieName.trim(), theatreName.trim());
+            shows = showRepository
+                    .findByMovieTitleContainingIgnoreCaseAndTheatreTheatreNameContainingIgnoreCase(
+                            movieName.trim(), theatreName.trim()
+                    );
         } else if (hasMovie) {
-            shows = showRepository.findByMovieTitleContainingIgnoreCase(movieName.trim());
+            shows = showRepository
+                    .findByMovieTitleContainingIgnoreCase(movieName.trim());
         } else if (hasTheatre) {
-            shows = showRepository.findByTheatreTheatreNameContainingIgnoreCase(theatreName.trim());
+            shows = showRepository
+                    .findByTheatreTheatreNameContainingIgnoreCase(theatreName.trim());
         } else {
             shows = showRepository.findAll();
         }
-        return shows.stream().map(this :: toMapper).toList();
+
+        return shows.stream().map(this::toMapper).toList();
     }
 
     @Transactional
     public ShowResponse createShow(ShowRequest request) {
-        if (showRepository.existsByTheatreIdAndShowtime(request.theatreId(), request.showTime())) {
-            throw new RuntimeException("A show is already scheduled in this theatre at this time");
+        if (showRepository.existsByTheatreIdAndShowtime(
+                request.theatreId(), request.showTime()
+        )) {
+            throw new IllegalStateException(
+                    "A show is already scheduled in this theatre at this time"
+            );
         }
-        Show show = new Show();
-        return mapAndSave(request, show);
+
+        return mapAndSave(request, new Show());
     }
 
     @Transactional
     public ShowResponse updateShow(Long id, ShowRequest request) {
-        Show show = showRepository.findById(id).orElseThrow(() -> new RuntimeException("Show not found"));
-        boolean scheduleExists = showRepository.existsByTheatreIdAndShowtimeAndIdNot(request.theatreId(), request.showTime(), id);
+        Show show = showRepository.findById(id)
+                .orElseThrow(() ->
+                        new EntityNotFoundException("Show not found")
+                );
+
+        boolean scheduleExists =
+                showRepository.existsByTheatreIdAndShowtimeAndIdNot(
+                        request.theatreId(), request.showTime(), id
+                );
+
         if (scheduleExists) {
-            throw new IllegalStateException("A show is already scheduled in this theatre at this time");
+            throw new IllegalStateException(
+                    "A show is already scheduled in this theatre at this time"
+            );
         }
+
         return mapAndSave(request, show);
     }
 
     @Transactional
     public void deleteShow(Long id) {
-        if (! showRepository.existsById(id)) {
-            throw new RuntimeException("Show not found");
+        if (!showRepository.existsById(id)) {
+            throw new EntityNotFoundException("Show not found");
         }
+
         if (bookingRepository.existsByShowId(id)) {
-            throw new RuntimeException("Cannot delete a show that already has bookings");
+            throw new IllegalStateException(
+                    "Cannot delete a show that already has bookings"
+            );
         }
+
         showRepository.deleteById(id);
     }
 }

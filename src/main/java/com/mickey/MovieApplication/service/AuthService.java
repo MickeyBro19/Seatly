@@ -20,51 +20,67 @@ import java.util.Locale;
 @Service
 @RequiredArgsConstructor
 public class AuthService {
+
     private final UserRepository userRepository;
     private final JwtService jwtService;
     private final AuthenticationManager authenticationManager;
     private final PasswordEncoder passwordEncoder;
 
-    private User checkUser(RegisterRequest registerRequest) {
-        if (registerRequest.username().isBlank() || registerRequest.password().isBlank() || registerRequest.email().isBlank()) {
-            throw new RuntimeException("Invalid Credentials");
+    private User checkUser(RegisterRequest request) {
+        String username = request.username().trim();
+        String email = request.email().trim().toLowerCase(Locale.ROOT);
+
+        if (userRepository.existsByUsernameIgnoreCase(username)) {
+            throw new IllegalStateException("Username already exists");
         }
-        userRepository.findByUsername(registerRequest.username())
-                      .ifPresent(existingUser -> {
-                          throw new RuntimeException("User Already Exists");
-                      });
+
+        if (userRepository.existsByEmailIgnoreCase(email)) {
+            throw new IllegalStateException("Email already registered");
+        }
 
         User user = new User();
-        user.setUsername(registerRequest.username().trim());
-        user.setEmail(registerRequest.email().trim().toLowerCase(Locale.ROOT));
-        user.setPassword(passwordEncoder.encode(registerRequest.password().trim()));
+        user.setUsername(username);
+        user.setEmail(email);
+        // Passwords are credentials: never trim or normalize them.
+        user.setPassword(passwordEncoder.encode(request.password()));
         return user;
     }
 
     @Transactional
-    public RegisterResponse registerNormalUser(RegisterRequest registerRequest) {
-        User user = checkUser(registerRequest);
+    public RegisterResponse registerNormalUser(RegisterRequest request) {
+        User user = checkUser(request);
         user.setRole(Role.USER);
-        User newUser = userRepository.save(user);
-        return new RegisterResponse(newUser.getId(), newUser.getUsername(), newUser.getEmail(), newUser.getRole());
-    }
+        User saved = userRepository.save(user);
 
+        return new RegisterResponse(
+                saved.getId(), saved.getUsername(),
+                saved.getEmail(), saved.getRole()
+        );
+    }
 
     @Transactional
-    public RegisterResponse registerAdminUser(RegisterRequest registerRequest) {
-        User user = checkUser(registerRequest);
+    public RegisterResponse registerAdminUser(RegisterRequest request) {
+        User user = checkUser(request);
         user.setRole(Role.ADMIN);
-        User newUser = userRepository.save(user);
-        return new RegisterResponse(newUser.getId(), newUser.getUsername(), newUser.getEmail(), newUser.getRole());
-    }
+        User saved = userRepository.save(user);
 
+        return new RegisterResponse(
+                saved.getId(), saved.getUsername(),
+                saved.getEmail(), saved.getRole()
+        );
+    }
 
     public LoginResponse login(LoginRequest request) {
-        Authentication authenticate= authenticationManager.authenticate(new UsernamePasswordAuthenticationToken(request.username().trim(), request.password().trim()));
-        User user = (User) authenticate.getPrincipal();
+        Authentication authentication = authenticationManager.authenticate(
+                new UsernamePasswordAuthenticationToken(
+                        request.username().trim(),
+                        request.password()
+                )
+        );
+
+        User user = (User) authentication.getPrincipal();
         String token = jwtService.generateToken(user);
-        return new LoginResponse(token, user.getUsername(),user.getRole());
+
+        return new LoginResponse(token, user.getUsername(), user.getRole());
     }
-
-
 }
