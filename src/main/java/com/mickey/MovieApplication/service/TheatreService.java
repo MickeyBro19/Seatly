@@ -2,7 +2,10 @@ package com.mickey.MovieApplication.service;
 
 import com.mickey.MovieApplication.dto.TheatreRequest;
 import com.mickey.MovieApplication.dto.TheatreResponse;
+import com.mickey.MovieApplication.entity.Booking;
+import com.mickey.MovieApplication.entity.Show;
 import com.mickey.MovieApplication.entity.Theatre;
+import com.mickey.MovieApplication.entity.enums.BookingStatus;
 import com.mickey.MovieApplication.repository.BookingRepository;
 import com.mickey.MovieApplication.repository.ShowRepository;
 import com.mickey.MovieApplication.repository.TheatreRepository;
@@ -11,6 +14,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 @Service
@@ -99,14 +103,41 @@ public class TheatreService {
             );
         }
 
-        if (!theatre.getCapacity().equals(request.capacity())
-                && bookingRepository.existsByShow_Theatre_Id(id)) {
-            throw new IllegalStateException(
-                    "Cannot change theatre capacity after bookings exist"
-            );
+        if (request.capacity() < theatre.getCapacity()) {
+            validateCapacityReduction(id, request.capacity());
         }
 
         return mapAndSave(request, theatre);
+    }
+
+    private void validateCapacityReduction(
+            Long theatreId,
+            Integer newCapacity
+    ) {
+        LocalDateTime pendingSince = LocalDateTime.now().minusMinutes(10);
+
+        List<Show> shows = showRepository.findByTheatreId(theatreId);
+
+        for (Show show : shows) {
+            List<Booking> activeBookings =
+                    bookingRepository.findActiveBookings(
+                            show.getId(),
+                            BookingStatus.CONFIRMED,
+                            BookingStatus.PENDING,
+                            pendingSince
+                    );
+
+            int occupiedSeats = activeBookings.stream()
+                    .mapToInt(Booking::getNumberOfSeats)
+                    .sum();
+
+            if (occupiedSeats > newCapacity) {
+                throw new IllegalStateException(
+                        "Cannot reduce capacity below active bookings for show "
+                                + show.getId()
+                );
+            }
+        }
     }
 
     @Transactional

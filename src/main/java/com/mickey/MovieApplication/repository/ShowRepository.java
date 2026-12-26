@@ -24,6 +24,8 @@ public interface ShowRepository extends JpaRepository<Show, Long> {
             String theatreName
     );
 
+    List<Show> findByTheatreId(Long theatreId);
+
     boolean existsByTheatreIdAndShowtime(Long theatreId, LocalDateTime showtime);
 
     boolean existsByTheatreIdAndShowtimeAndIdNot(
