@@ -193,6 +193,25 @@ public class BookingService {
                 .stream().map(this::toMapper).toList();
     }
 
+    private BookingResponse processPaymentResult(
+            Booking booking,
+            boolean paymentSuccessful
+    ) {
+        if (booking.getBookingStatus() != BookingStatus.PENDING) {
+            throw new IllegalStateException(
+                    "Only pending bookings can be processed"
+            );
+        }
+
+        if (paymentSuccessful) {
+            booking.setBookingStatus(BookingStatus.CONFIRMED);
+        } else {
+            booking.setBookingStatus(BookingStatus.EXPIRED);
+        }
+
+        return toMapper(booking);
+    }
+
     @Transactional
     public BookingResponse confirmBooking(Long id) {
         Booking booking = bookingRepository.findByIdForUpdate(id)
@@ -206,13 +225,14 @@ public class BookingService {
             );
         }
 
-        if (!LocalDateTime.now().isBefore(
-                booking.getBookingTime().plusMinutes(HOLD_MINUTES))) {
-            throw new IllegalStateException("Booking has expired");
+        LocalDateTime expirationTime =
+                booking.getBookingTime().plusMinutes(HOLD_MINUTES);
+
+        if (!LocalDateTime.now().isBefore(expirationTime)) {
+            return processPaymentResult(booking, false);
         }
 
-        booking.setBookingStatus(BookingStatus.CONFIRMED);
-        return toMapper(booking);
+        return processPaymentResult(booking, true);
     }
 
     @Transactional
