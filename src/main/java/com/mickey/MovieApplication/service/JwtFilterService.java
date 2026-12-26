@@ -46,10 +46,11 @@ public class JwtFilterService extends OncePerRequestFilter {
             if (username != null
                     && SecurityContextHolder.getContext().getAuthentication() == null) {
 
-                UserDetails userDetails = userRepository.findByUsername(username)
-                        .orElseThrow(() ->
-                                new UsernameNotFoundException("User not found")
-                        );
+                UserDetails userDetails =
+                        userRepository.findByUsernameIgnoreCase(username)
+                                .orElseThrow(() ->
+                                        new UsernameNotFoundException("User not found")
+                                );
 
                 if (jwtService.isTokenValid(token, userDetails)) {
                     UsernamePasswordAuthenticationToken authentication =
