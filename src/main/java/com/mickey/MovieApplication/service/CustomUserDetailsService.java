@@ -21,7 +21,7 @@ public class CustomUserDetailsService implements UserDetailsService {
             throw new UsernameNotFoundException("Invalid username");
         }
 
-        return userRepository.findByUsername(username.trim())
+        return userRepository.findByUsernameIgnoreCase(username.trim())
                 .orElseThrow(() ->
                         new UsernameNotFoundException("User not found")
                 );
