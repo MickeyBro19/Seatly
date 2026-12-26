@@ -110,10 +110,30 @@ public class ShowService {
 
     @Transactional
     public ShowResponse updateShow(Long id, ShowRequest request) {
-        Show show = showRepository.findById(id)
+        Show show = showRepository.findByIdForUpdate(id)
                 .orElseThrow(() ->
                         new EntityNotFoundException("Show not found")
                 );
+
+        if (bookingRepository.existsByShowId(id)) {
+            boolean movieChanged =
+                    !show.getMovie().getId().equals(request.movieId());
+
+            boolean theatreChanged =
+                    !show.getTheatre().getId().equals(request.theatreId());
+
+            boolean showtimeChanged =
+                    !show.getShowtime().equals(request.showTime());
+
+            boolean priceChanged =
+                    show.getPrice().compareTo(request.price()) != 0;
+
+            if (movieChanged || theatreChanged || showtimeChanged || priceChanged) {
+                throw new IllegalStateException(
+                        "Cannot modify a show after bookings have been created"
+                );
+            }
+        }
 
         boolean scheduleExists =
                 showRepository.existsByTheatreIdAndShowtimeAndIdNot(
