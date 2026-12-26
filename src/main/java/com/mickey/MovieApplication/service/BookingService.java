@@ -37,7 +37,7 @@ public class BookingService {
                 .getAuthentication()
                 .getName();
 
-        return userRepository.findByUsername(username)
+        return userRepository.findByUsernameIgnoreCase(username)
                 .orElseThrow(() ->
                         new UsernameNotFoundException("Authenticated user not found")
                 );
