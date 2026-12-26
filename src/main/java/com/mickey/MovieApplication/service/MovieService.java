@@ -4,36 +4,45 @@ import com.mickey.MovieApplication.dto.MovieRequest;
 import com.mickey.MovieApplication.dto.MovieResponse;
 import com.mickey.MovieApplication.entity.Movie;
 import com.mickey.MovieApplication.repository.MovieRepository;
+import com.mickey.MovieApplication.repository.ShowRepository;
+import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
-import org.jspecify.annotations.NonNull;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Locale;
 
 @Service
 @RequiredArgsConstructor
 public class MovieService {
+
     private final MovieRepository movieRepository;
+    private final ShowRepository showRepository;
 
     private MovieResponse toMapper(Movie movie) {
-        return new MovieResponse(movie.getId(), movie.getTitle(), movie.getDescription(), movie.getGenre(), movie.getLanguage(), movie.getDuration(), movie.getReleaseDate());
+        return new MovieResponse(
+                movie.getId(), movie.getTitle(), movie.getDescription(),
+                movie.getGenre(), movie.getLanguage(), movie.getDuration(),
+                movie.getReleaseDate()
+        );
     }
 
-    @NonNull
-    private MovieResponse mapAndSave(MovieRequest movieRequest, Movie movie) {
-        movie.setTitle(movieRequest.title());
-        movie.setDescription(movieRequest.description());
-        movie.setGenre(movieRequest.genre());
-        movie.setLanguage(movieRequest.language());
-        movie.setDuration(movieRequest.duration());
-        movie.setReleaseDate(movieRequest.releaseDate());
+    private MovieResponse mapAndSave(MovieRequest request, Movie movie) {
+        movie.setTitle(request.title().trim());
+        movie.setDescription(request.description());
+        movie.setGenre(request.genre());
+        movie.setLanguage(request.language().trim());
+        movie.setDuration(request.duration());
+        movie.setReleaseDate(request.releaseDate());
+
         return toMapper(movieRepository.save(movie));
     }
 
     @Transactional(readOnly = true)
     public List<MovieResponse> getAllMovies() {
-        return movieRepository.findAll().stream().map(this :: toMapper).toList();
+        return movieRepository.findAll().stream()
+                .map(this::toMapper).toList();
     }
 
     @Transactional(readOnly = true)
@@ -41,35 +50,66 @@ public class MovieService {
         if (query == null || query.isBlank()) {
             return getAllMovies();
         }
-        String keyword = query.trim().toLowerCase();
+
+        String keyword = query.trim().toLowerCase(Locale.ROOT);
+
         return movieRepository.findAll().stream()
-                              .filter(m ->
-                                              (m.getTitle() != null && m.getTitle().toLowerCase().contains(keyword)) ||
-                                                      (m.getLanguage() != null && m.getLanguage().toLowerCase().contains(keyword)) ||
-                                                      (m.getGenre() != null && m.getGenre().stream().anyMatch(g -> g.name().toLowerCase().contains(keyword))))
-                              .map(this :: toMapper).toList();
+                .filter(movie ->
+                        (movie.getTitle() != null
+                                && movie.getTitle().toLowerCase(Locale.ROOT)
+                                .contains(keyword))
+                        || (movie.getLanguage() != null
+                                && movie.getLanguage().toLowerCase(Locale.ROOT)
+                                .contains(keyword))
+                        || (movie.getGenre() != null
+                                && movie.getGenre().stream().anyMatch(
+                                        genre -> genre.name().toLowerCase(Locale.ROOT)
+                                                .contains(keyword)
+                                ))
+                )
+                .map(this::toMapper).toList();
     }
 
     @Transactional
-    public MovieResponse createMovie(MovieRequest movieRequest) {
-        if (movieRepository.existsByTitleIgnoreCase(movieRequest.title())) {
-            throw new RuntimeException("Movie Already Exists");
+    public MovieResponse createMovie(MovieRequest request) {
+        if (movieRepository.existsByTitleIgnoreCase(request.title().trim())) {
+            throw new IllegalStateException("Movie already exists");
         }
-        Movie movie = new Movie();
-        return mapAndSave(movieRequest, movie);
+
+        return mapAndSave(request, new Movie());
     }
 
     @Transactional
-    public MovieResponse updateMovie(Long id, MovieRequest movieRequest) {
-        Movie movie = movieRepository.findById(id).orElseThrow(() -> new RuntimeException("Movie don't exist"));
-        movieRepository.findByTitleIgnoreCase(movieRequest.title()).filter(m -> ! m.getId().equals(id)).ifPresent(m -> {
-            throw new RuntimeException("Another Movie with same name Already Exists");
-        });
-        return mapAndSave(movieRequest, movie);
+    public MovieResponse updateMovie(Long id, MovieRequest request) {
+        Movie movie = movieRepository.findById(id)
+                .orElseThrow(() ->
+                        new EntityNotFoundException("Movie not found")
+                );
+
+        movieRepository.findByTitleIgnoreCase(request.title().trim())
+                .filter(existing -> !existing.getId().equals(id))
+                .ifPresent(existing -> {
+                    throw new IllegalStateException(
+                            "Another movie with the same title already exists"
+                    );
+                });
+
+        return mapAndSave(request, movie);
     }
 
     @Transactional
     public void deleteMovie(Long id) {
-        movieRepository.delete(movieRepository.findById(id).orElseThrow(() -> new RuntimeException("Movie don't exist")));
+        Movie movie = movieRepository.findById(id)
+                .orElseThrow(() ->
+                        new EntityNotFoundException("Movie not found")
+                );
+
+        if (showRepository.existsByMovieId(id)) {
+            throw new IllegalStateException(
+                    "Cannot delete a movie that has scheduled shows"
+            );
+        }
+
+        movieRepository.delete(movie);
     }
 }
